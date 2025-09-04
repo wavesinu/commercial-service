@@ -10,8 +10,8 @@ import ourwavelets.demo.entity.common.BaseEntity;
 import java.math.BigDecimal;
 
 /**
- * 주문 상품(아이템) 엔티티입니다.
- * - 주문 시점의 상품 정보를 스냅샷으로 보관하여 이후 상품 변경과 무관하게 주문 내역을 재현합니다.
+ * 주문 상품(아이템) 엔티티
+ * - 주문 시점의 상품 정보를 스냅샷으로 보관하여 이후 상품 변경과 무관하게 주문 내역 재현
  */
 @Entity
 @Table(name = "order_items")
@@ -31,14 +31,14 @@ public class OrderItem extends BaseEntity {
     @JoinColumn(name = "product_id", nullable = false)
     private Product product;
 
-    /** 주문 시점의 상품명 스냅샷입니다. */
+    /** 주문 시점의 상품명 스냅샷 */
     @Column(nullable = false, length = 200)
     private String productName;
 
     @Column(nullable = false)
     private Integer quantity;
 
-    /** 주문 시점의 단가 스냅샷입니다. */
+    /** 주문 시점의 단가 스냅샷 */
     @Column(nullable = false, precision = 10, scale = 2)
     private BigDecimal unitPrice;
 
@@ -66,24 +66,24 @@ public class OrderItem extends BaseEntity {
     }
 
     /**
-     * 수량을 변경하고 주문 총액 재계산을 유도합니다.
-     * 결제 이후 단계에서는 변경 불가 정책을 따릅니다.
+     * 수량을 변경하고 주문의 총액을 재계산
+     * 결제 이후 단계에서는 변경 불가 정책을 따르도록 구현
      */
     public void updateQuantity(Integer newQuantity) {
         if (newQuantity <= 0) {
-            throw new IllegalArgumentException("Quantity must be positive");
+            throw new IllegalArgumentException("수량은 0보다 커야 합니다");
         }
         
         // 주문 상태에 따라 수량 변경 가능 여부 확인
         if (this.order.getStatus().ordinal() > 2) { // PAID 이후에는 수량 변경 불가
-            throw new IllegalStateException("Cannot modify quantity after order is paid");
+            throw new IllegalStateException("결제 완료 이후에는 수량을 변경할 수 없습니다");
         }
         
         this.quantity = newQuantity;
         this.order.calculateTotalAmount();
     }
 
-    /** 현재 상품 가격과 주문 시점 단가 차이가 있는지 여부입니다. */
+    /** 현재 상품 가격과 주문 시점 단가 차이가 있는지 여부 */
     public boolean isPriceChanged() {
         return !this.unitPrice.equals(this.product.getPrice());
     }
@@ -92,7 +92,7 @@ public class OrderItem extends BaseEntity {
         return this.product.getPrice().subtract(this.unitPrice);
     }
 
-    /** 스냅샷 정보(이름/이미지/SKU)를 최신 상품 정보로 동기화합니다. */
+    /** 스냅샷 정보(이름/이미지/SKU)를 최신 상품 정보로 동기화 */
     public void updateProductSnapshot() {
         this.productName = this.product.getName();
         this.productImageUrl = this.product.getImageUrl();

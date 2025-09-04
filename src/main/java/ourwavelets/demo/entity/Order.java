@@ -15,9 +15,9 @@ import java.util.List;
 import java.util.UUID;
 
 /**
- * 주문 엔티티입니다.
- * - 주문번호, 상태, 금액(상품합계/배송비/할인)을 관리합니다.
- * - 상태 전이에 따라 취소/환불 가능 여부가 달라지며, 취소 시 재고 복원 로직이 포함됩니다.
+ * 주문 엔티티
+ * - 주문번호, 상태, 금액(상품합계/배송비/할인)을 관리
+ * - 상태 전이에 따라 취소/환불 가능 여부가 달라지며, 취소 시 제품 재고를 복원하는 로직 구현
  */
 @Entity
 @Table(name = "orders")
@@ -29,7 +29,7 @@ public class Order extends BaseEntity {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    /** 외부 노출/조회용 주문번호입니다(유니크). */
+    /** 조회용 주문번호 */
     @Column(unique = true, nullable = false, length = 36)
     private String orderNumber;
 
@@ -37,24 +37,24 @@ public class Order extends BaseEntity {
     @JoinColumn(name = "user_id", nullable = false)
     private User user;
 
-    /** 주문 상태입니다. 결제/배송/완료 등 전이 규칙을 따릅니다. */
+    /** 주문 상태 : 결제/배송/완료 등 전이 규칙을 따름 */
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)
     private OrderStatus status;
 
-    /** 총 결제 금액입니다(상품합계 + 배송비 - 할인). */
+    /** 총 결제 금액 : 상품합계 + 배송비 - 할인 */
     @Column(nullable = false, precision = 10, scale = 2)
     private BigDecimal totalAmount;
 
-    /** 배송비입니다. 지역/정책에 따라 변동될 수 있습니다. */
+    /** 배송비 : 지역/정책에 따라 변동될 수 있음 */
     @Column(nullable = false, precision = 10, scale = 2)
     private BigDecimal shippingFee = BigDecimal.ZERO;
 
-    /** 할인 금액입니다(쿠폰/프로모션/포인트). */
+    /** 할인 금액 : 쿠폰/프로모션/포인트 */
     @Column(precision = 10, scale = 2)
     private BigDecimal discountAmount = BigDecimal.ZERO;
 
-    /** 배송지 정보입니다(값 타입 스냅샷). */
+    /** 배송지 정보 */
     @Embedded
     @AttributeOverrides({
             @AttributeOverride(name = "recipientName", column = @Column(name = "shipping_recipient_name")),
@@ -71,11 +71,11 @@ public class Order extends BaseEntity {
     @Column(length = 500)
     private String orderNote;
 
-    /** 주문 상품 목록입니다. 수량/가격 변경 시 총액 재계산을 유도합니다. */
+    /** 주문 상품 목록 : 수량/가격 변경 시 총액 재계산 유도 */
     @OneToMany(mappedBy = "order", cascade = CascadeType.ALL, orphanRemoval = true)
     private List<OrderItem> orderItems = new ArrayList<>();
 
-    /** 결제 내역입니다. 주문-결제는 1:N(부분 결제/재결제 등) 가능성을 고려합니다. */
+    /** 결제 내역 : 주문-결제는 1:N(부분 결제/재결제 등) 가능성을 고려 */
     @OneToMany(mappedBy = "order", cascade = CascadeType.ALL)
     private List<Payment> payments = new ArrayList<>();
 
@@ -106,7 +106,7 @@ public class Order extends BaseEntity {
         calculateTotalAmount();
     }
 
-    /** 현재 주문항목/배송비/할인을 기준으로 총 결제 금액을 계산합니다. */
+    /** 현재 주문항목/배송비/할인금액을 기준으로 총 결제 금액을 계산 */
     public void calculateTotalAmount() {
         BigDecimal itemsTotal = this.orderItems.stream()
                 .map(OrderItem::getTotalPrice)
@@ -115,7 +115,7 @@ public class Order extends BaseEntity {
         this.totalAmount = itemsTotal.add(this.shippingFee).subtract(this.discountAmount);
     }
 
-    /** 주문을 확정합니다. 결제 가능 상태로 전환됩니다. */
+    /** 주문을 확정 및 결제 가능 상태로 전환 */
     public void confirm() {
         if (this.status != OrderStatus.PENDING) {
             throw new IllegalStateException("Only pending orders can be confirmed");
@@ -123,7 +123,7 @@ public class Order extends BaseEntity {
         this.status = OrderStatus.CONFIRMED;
     }
 
-    /** 결제 완료 상태로 전환합니다. */
+    /** 결제 완료 상태로 전환 */
     public void markAsPaid() {
         if (this.status != OrderStatus.CONFIRMED) {
             throw new IllegalStateException("Only confirmed orders can be marked as paid");
@@ -131,7 +131,9 @@ public class Order extends BaseEntity {
         this.status = OrderStatus.PAID;
     }
 
-    /** 상품 준비를 시작합니다. */
+    /* ---------------------------- 배송 관련 메서드 ---------------------------- */
+
+    /** 상품 준비 시작 */
     public void startPreparing() {
         if (this.status != OrderStatus.PAID) {
             throw new IllegalStateException("Only paid orders can start preparing");
@@ -156,7 +158,7 @@ public class Order extends BaseEntity {
     }
 
     /**
-     * 주문을 취소로 처리합니다. 취소 가능 상태인지 검증하고, 포함된 상품 재고를 복원합니다.
+     * 주문을 취소로 처리. 취소 가능 상태인지 검증하고, 포함된 상품 재고를 복원
      */
     public void cancel() {
         if (!this.status.isCancellable()) {
@@ -169,7 +171,7 @@ public class Order extends BaseEntity {
             item.getProduct().increaseStock(item.getQuantity()));
     }
 
-    /** 환불을 처리합니다(상태 검증 포함). */
+    /** 환불 처리 */
     public void refund() {
         if (!this.status.isRefundable()) {
             throw new IllegalStateException("Order cannot be refunded in current status: " + this.status);
@@ -177,7 +179,7 @@ public class Order extends BaseEntity {
         this.status = OrderStatus.REFUNDED;
     }
 
-    /** 할인 금액 변경 후 총액을 재계산합니다. */
+    /** 할인 금액 변경 후 총액 재계산 */
     public void applyDiscount(BigDecimal discountAmount) {
         if (discountAmount.compareTo(BigDecimal.ZERO) < 0) {
             throw new IllegalArgumentException("Discount amount cannot be negative");
