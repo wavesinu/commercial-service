@@ -35,3 +35,9 @@ out/
 
 ### VS Code ###
 .vscode/
+
+### Project Documentation (exclude README) ###
+CLAUDE.md
+commercial-service-plan.md
+development-schedule.md
+domain.md
