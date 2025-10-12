@@ -1,9 +1,9 @@
 package ourwavelets.demo.entity.enums;
 
 public enum UserStatus {
-    ACTIVE("\1"),
-    INACTIVE("D\1"),
-    SUSPENDED("�");
+    ACTIVE("활성"),
+    INACTIVE("비활성"),
+    SUSPENDED("정지");
 
     private final String description;
 
